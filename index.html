@@ -406,13 +406,17 @@
 
     renderAll();
   </script>
-  <script type="module">
-  // Import the functions you need from the SDKs you need
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-  // TODO: Add SDKs for Firebase products that you want to use
-  // https://firebase.google.com/docs/web/setup#available-libraries
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
-  // Your web app's Firebase configuration
+<div id="auth-bar" style="display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap;">
+  <button id="btn-google-login" type="button">Iniciar sesión con Google</button>
+  <button id="btn-google-logout" type="button" style="display:none;">Cerrar sesión</button>
+  <span id="auth-status">Sin sesión (inicia sesión para votar)</span>
+</div>
+
+<script>
   const firebaseConfig = {
     apiKey: "AIzaSyCp5Qsxc4Wx_XD3dWRZysKji7ZJm1oRGHU",
     authDomain: "lechuguitas-c088c.firebaseapp.com",
@@ -420,11 +424,124 @@
     projectId: "lechuguitas-c088c",
     storageBucket: "lechuguitas-c088c.firebasestorage.app",
     messagingSenderId: "1027490758898",
-    appId: "1:1027490758898:web:7f4ab44525f1817375906b"
+    appId: "1:1027490758898:web:7f4ab44525f181735906b"
+  };[cite: 7]
+
+  if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+  }
+
+  const auth = firebase.auth();
+  const db = firebase.database();
+  const provider = new firebase.auth.GoogleAuthProvider();
+
+  let currentUser = null;
+  let votesCache = { movies: {}, saturday: {} };
+
+  const btnLogin = document.getElementById("btn-google-login");
+  const btnLogout = document.getElementById("btn-google-logout");
+  const authStatus = document.getElementById("auth-status");
+
+  btnLogin.addEventListener("click", () => {
+    auth.signInWithPopup(provider).catch((err) => {
+      alert("Error al iniciar sesión: " + err.message);
+    });
+  });
+
+  btnLogout.addEventListener("click", () => auth.signOut());
+
+  function recountVotes() {
+    window.state = window.state || {};
+    window.state.movieVotes = {};
+    window.state.saturdayVotes = {};
+
+    Object.values(votesCache.movies || {}).forEach((id) => {
+      window.state.movieVotes[id] = (window.state.movieVotes[id] || 0) + 1;
+    });
+    Object.values(votesCache.saturday || {}).forEach((id) => {
+      window.state.saturdayVotes[id] = (window.state.saturdayVotes[id] || 0) + 1;
+    });
+
+    if (typeof window.renderAll === "function") window.renderAll();
+  }
+
+  function attachVoteListeners() {
+    const movieRef = db.ref("lechuguitas/votes/movies");
+    const satRef = db.ref("lechuguitas/votes/saturday");
+    movieRef.off();
+    satRef.off();
+
+    movieRef.on("value", (snap) => {
+      votesCache.movies = snap.val() || {};
+      recountVotes();
+    }, () => {});
+
+    satRef.on("value", (snap) => {
+      votesCache.saturday = snap.val() || {};
+      recountVotes();
+    }, () => {});
+  }
+
+  auth.onAuthStateChanged((user) => {
+    currentUser = user;
+    if (user) {
+      btnLogin.style.display = "none";
+      btnLogout.style.display = "inline-block";
+      authStatus.textContent = `Conectada como ${user.displayName || user.email}`;
+      attachVoteListeners();
+    } else {
+      btnLogin.style.display = "inline-block";
+      btnLogout.style.display = "none";
+      authStatus.textContent = "Sin sesión (inicia sesión para votar)";
+      votesCache = { movies: {}, saturday: {} };
+      recountVotes();
+    }
+  });
+
+  window.castMovieVote = function castMovieVote(movieId) {
+    if (!currentUser) return alert("Inicia sesión con Google para votar.");
+    db.ref(`lechuguitas/votes/movies/${currentUser.uid}`)
+      .set(movieId)
+      .then(() => alert("¡Voto registrado!"))
+      .catch((err) => {
+        alert(err.code === "PERMISSION_DENIED"
+          ? "Ya votaste en esta encuesta con tu cuenta."
+          : "No se pudo guardar el voto: " + err.message);
+      });
   };
 
-  // Initialize Firebase
-  const app = initializeApp(firebaseConfig);
+  window.castSaturdayVote = function castSaturdayVote(optionId) {
+    if (!currentUser) return alert("Inicia sesión con Google para votar.");
+    db.ref(`lechuguitas/votes/saturday/${currentUser.uid}`)
+      .set(optionId)
+      .then(() => alert("¡Voto registrado!"))
+      .catch((err) => {
+        alert(err.code === "PERMISSION_DENIED"
+          ? "Ya votaste en esta encuesta con tu cuenta."
+          : "No se pudo guardar el voto: " + err.message);
+      });
+  };
+
+  const wallRef = db.ref("lechuguitas/wall");
+  wallRef.on("value", (snap) => {
+    const wallData = snap.val();
+    if (!wallData) return;
+    window.state = window.state || {};
+    window.state.wall = Object.values(wallData).reverse().slice(0, 20);
+    if (typeof window.renderAll === "function") window.renderAll();
+  });
+
+  window.postWallMessage = function postWallMessage(text, author = "") {
+    if (!currentUser) return alert("Inicia sesión con Google para publicar en el muro.");
+    const clean = (text || "").trim();
+    if (!clean) return;
+    return wallRef.push({
+      uid: currentUser.uid,
+      author: author || currentUser.displayName || "Lechuguita",
+      text: clean,
+      createdAt: Date.now()
+    });
+  };
 </script>
 </body>
 </html>
