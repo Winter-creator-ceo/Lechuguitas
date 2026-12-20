@@ -116,10 +116,9 @@
       border: none;
     }
 
-    button.secondary {
-      background: rgba(255,255,255,0.8);
-      color: var(--text);
-      border: 1px solid rgba(28,36,56,0.14);
+    button:disabled {
+      opacity: 0.72;
+      cursor: not-allowed;
     }
 
     .grid-2 {
@@ -158,6 +157,12 @@
       transition: width 0.25s ease;
     }
 
+    .proposal-form, form.wall-form {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
     .wall { display: grid; gap: 10px; margin-top: 12px; }
     .msg {
       background: rgba(255,255,255,0.78);
@@ -165,17 +170,17 @@
       padding: 12px 14px;
     }
 
-    form.wall-form {
-      display: grid;
-      gap: 10px;
-      margin-top: 10px;
-    }
-
     input, textarea {
       padding: 10px 12px;
       background: rgba(255,255,255,0.88);
       color: var(--text);
       width: 100%;
+    }
+
+    .note {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
     }
   </style>
 </head>
@@ -186,38 +191,44 @@
     <header class="card">
       <span class="badge">CEO Winter · Comunidad Lechuguitas</span>
       <h1>🥬 Lechuguitas</h1>
-      <p>Espacio de Discord con vibra fresca y morada: películas, música, charlas relajadas y arte.</p>
+      <p>Espacio de Discord con vibra fresca: películas, música, charlas relajadas y arte.</p>
       <div class="row">
         <button type="button" id="bubbleBtn">🫧 Lanzar burbujas</button>
-        <button type="button" class="secondary" id="copyInvite">Copiar invitación</button>
       </div>
-      <p id="copyStatus" style="margin-top:10px;font-size:0.9rem;"></p>
     </header>
 
     <section class="card">
       <h2>🎬 Cartelera de fin de semana</h2>
+      <p style="margin-bottom:12px;">Solo domingos a las 8:00 p. m. (1 voto por persona en este navegador).</p>
       <div class="grid-2">
         <div class="mini">
-          <strong>Coco</strong>
-          <p>Sábado · 20:00 (hora local)</p>
+          <strong>CJ7</strong>
+          <p>Domingo · 8:00 p. m. (hora local)</p>
           <div class="row" style="justify-content:flex-start;">
-            <button type="button" class="rsvp" data-movie="Coco">Voy (<span id="rsvp-Coco">0</span>)</button>
+            <button type="button" class="rsvp" data-movie="CJ7">Votar (<span id="rsvp-CJ7">0</span>)</button>
           </div>
         </div>
         <div class="mini">
-          <strong>CJ7</strong>
-          <p>Domingo · 19:30 (hora local)</p>
+          <strong>Doomsday</strong>
+          <p>Domingo · 8:00 p. m. (hora local)</p>
           <div class="row" style="justify-content:flex-start;">
-            <button type="button" class="rsvp" data-movie="CJ7">Voy (<span id="rsvp-CJ7">0</span>)</button>
+            <button type="button" class="rsvp" data-movie="Doomsday">Votar (<span id="rsvp-Doomsday">0</span>)</button>
           </div>
         </div>
       </div>
+      <p class="note" id="movieStatus"></p>
     </section>
 
     <section class="card">
       <h2>📊 Encuesta rápida</h2>
-      <p style="margin-bottom:12px;">¿Qué hacemos en la próxima sesión? (guardado local en este navegador)</p>
+      <p style="margin-bottom:12px;">¿Qué hacemos en la próxima sesión, los días sábado en la tarde? (1 voto por persona).</p>
       <div id="pollList"></div>
+
+      <form class="proposal-form" id="proposalForm">
+        <input id="proposalInput" type="text" maxlength="60" placeholder="Agrega tu propia propuesta para el sábado en la tarde..." required />
+        <button type="submit">Agregar propuesta</button>
+      </form>
+      <p class="note">Nota: sin base de datos conectada, los votos y propuestas se guardan en el navegador de cada persona, no en vivo para todo el mundo.</p>
     </section>
 
     <section class="card">
@@ -243,45 +254,57 @@
 
   <script>
     const bubblesEl = document.getElementById("bubbles");
-    function spawnBubble() {
+
+    function spawnBubble(immediateStart = false) {
       const b = document.createElement("div");
       const size = 18 + Math.random() * 44;
+      const duration = 5 + Math.random() * 5;
       b.className = "bubble";
       b.style.width = size + "px";
       b.style.height = size + "px";
       b.style.left = Math.random() * 100 + "%";
-      b.style.animationDuration = (6 + Math.random() * 6) + "s";
+      b.style.animationDuration = duration + "s";
+      if (immediateStart) {
+        b.style.animationDelay = (-Math.random() * duration * 0.65) + "s";
+      }
       bubblesEl.appendChild(b);
-      setTimeout(() => b.remove(), 12000);
+      setTimeout(() => b.remove(), duration * 1000 + 200);
     }
-    for (let i = 0; i < 10; i++) setTimeout(spawnBubble, i * 350);
+
+    // Burbujas visibles de inmediato al cargar
+    for (let i = 0; i < 16; i++) spawnBubble(true);
+
     document.getElementById("bubbleBtn").addEventListener("click", () => {
-      for (let i = 0; i < 8; i++) setTimeout(spawnBubble, i * 90);
+      for (let i = 0; i < 14; i++) spawnBubble(false);
     });
 
-    document.getElementById("copyInvite").addEventListener("click", async () => {
-      const link = "https://discord.gg/tu-invitacion-lechuguitas";
-      try { await navigator.clipboard.writeText(link); } catch (_) {}
-      document.getElementById("copyStatus").textContent = "Reemplaza el enlace en el código por tu invitación real de Discord.";
-    });
+    const STORAGE_KEY = "lechuguitas_state_v4";
+    const MOVIE_VOTE_KEY = "lechuguitas_movie_vote_v1";
+    const POLL_VOTE_KEY = "lechuguitas_poll_vote_v1";
 
-    const STORAGE_KEY = "lechuguitas_state_v1";
     const defaultState = {
-      rsvp: { Coco: 4, CJ7: 3 },
+      movies: { CJ7: 0, Doomsday: 0 },
       poll: [
-        { id: "karaoke", label: "🎤 Noche de karaoke", votes: 6 },
-        { id: "games", label: "🎲 Juegos de mesa / Gartic Phone", votes: 9 },
-        { id: "chill", label: "🎧 Listening party chill", votes: 5 }
+        { id: "karaoke", label: "🎤 Noche de karaoke", votes: 0 }
       ],
       wall: [
-        { author: "CEO Winter", text: "¡Bienvenidas a Lechuguitas! Pasen por #cine-lechuga." },
-        { author: "Waoz", text: "¿Quién se anima a karaoke en #música-y-voz?" }
+        { author: "CEO Winter", text: "¡Bienvenidas a Lechuguitas! Pasen por #cine-lechuga." }
       ]
     };
 
     function loadState() {
       try {
-        return { ...defaultState, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        const poll = Array.isArray(parsed.poll) && parsed.poll.length ? parsed.poll : defaultState.poll;
+        const hasKaraoke = poll.some((o) => o.id === "karaoke");
+        return {
+          movies: {
+            CJ7: Number(parsed.movies?.CJ7 || 0),
+            Doomsday: Number(parsed.movies?.Doomsday || 0)
+          },
+          poll: hasKaraoke ? poll : [...defaultState.poll, ...poll],
+          wall: Array.isArray(parsed.wall) && parsed.wall.length ? parsed.wall : defaultState.wall
+        };
       } catch (_) {
         return defaultState;
       }
@@ -292,21 +315,44 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
-    function renderAll() {
-      document.getElementById("rsvp-Coco").textContent = state.rsvp.Coco ?? 0;
-      document.getElementById("rsvp-CJ7").textContent = state.rsvp.CJ7 ?? 0;
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
 
-      const total = state.poll.reduce((acc, o) => acc + o.votes, 0) || 1;
+    function renderAll() {
+      const votedMovie = localStorage.getItem(MOVIE_VOTE_KEY);
+      document.getElementById("rsvp-CJ7").textContent = state.movies.CJ7;
+      document.getElementById("rsvp-Doomsday").textContent = state.movies.Doomsday;
+
+      document.querySelectorAll(".rsvp").forEach((btn) => {
+        const movie = btn.dataset.movie;
+        btn.disabled = Boolean(votedMovie);
+        btn.style.outline = votedMovie === movie ? "2px solid #4c2fd6" : "none";
+      });
+      document.getElementById("movieStatus").textContent = votedMovie
+        ? `Ya registraste tu voto para ${votedMovie} en este navegador.`
+        : "";
+
+      const votedPoll = localStorage.getItem(POLL_VOTE_KEY);
+      const total = state.poll.reduce((acc, o) => acc + Number(o.votes || 0), 0) || 1;
       const pollList = document.getElementById("pollList");
       pollList.innerHTML = "";
+
       state.poll.forEach((opt, idx) => {
-        const pct = Math.round((opt.votes / total) * 100);
+        const votes = Number(opt.votes || 0);
+        const pct = Math.round((votes / total) * 100);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "poll-opt";
-        btn.innerHTML = `<strong>${opt.label}</strong> — ${opt.votes} votos (${pct}%)<div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>`;
+        btn.disabled = Boolean(votedPoll);
+        const tag = votedPoll === opt.id ? " · Tu voto" : "";
+        btn.innerHTML = `<strong>${escapeHtml(opt.label)}</strong> — ${votes} votos (${pct}%)${tag}<div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>`;
         btn.addEventListener("click", () => {
-          state.poll[idx].votes += 1;
+          if (localStorage.getItem(POLL_VOTE_KEY)) return;
+          state.poll[idx].votes = votes + 1;
+          localStorage.setItem(POLL_VOTE_KEY, opt.id);
           saveState();
           renderAll();
         });
@@ -323,17 +369,27 @@
       });
     }
 
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-    }
-
     document.querySelectorAll(".rsvp").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (localStorage.getItem(MOVIE_VOTE_KEY)) return;
         const movie = btn.dataset.movie;
-        state.rsvp[movie] = (state.rsvp[movie] || 0) + 1;
+        state.movies[movie] = (state.movies[movie] || 0) + 1;
+        localStorage.setItem(MOVIE_VOTE_KEY, movie);
         saveState();
         renderAll();
       });
+    });
+
+    document.getElementById("proposalForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("proposalInput");
+      const label = input.value.trim();
+      if (!label) return;
+      const id = "custom_" + Date.now();
+      state.poll.push({ id, label, votes: 0 });
+      saveState();
+      input.value = "";
+      renderAll();
     });
 
     document.getElementById("wallForm").addEventListener("submit", (e) => {
