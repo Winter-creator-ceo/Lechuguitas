@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lechuguitas — Discord Hub</title>
+  <style>
+    :root {
+      --bg-top: #d9f6ff;
+      --bg-mid: #e6dcff;
+      --bg-bot: #d8f8e8;
+      --glass: rgba(255, 255, 255, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.88);
+      --text: #1c2438;
+      --muted: #4e5b78;
+      --accent: #7c5dfa;
+      --mint: #16a34a;
+      --shadow: 0 18px 45px rgba(56, 72, 128, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(255, 255, 255, 0.9), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(196, 167, 255, 0.55), transparent 45%),
+        linear-gradient(155deg, var(--bg-top), var(--bg-mid) 52%, var(--bg-bot));
+      overflow-x: hidden;
+    }
+
+    .bubbles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .bubble {
+      position: absolute;
+      bottom: -80px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.95), rgba(164,233,255,0.28) 65%, rgba(196,167,255,0.35));
+      border: 1px solid rgba(255,255,255,0.75);
+      animation: rise linear forwards;
+    }
+
+    @keyframes rise {
+      from { transform: translateY(0) scale(0.92); opacity: 0.85; }
+      to { transform: translateY(-120vh) scale(1.08); opacity: 0; }
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 18px 64px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    header.card {
+      text-align: center;
+      background: linear-gradient(135deg, rgba(255,255,255,0.82), rgba(232,221,255,0.68));
+    }
+
+    h1 { margin: 6px 0 8px; font-size: clamp(2rem, 5vw, 3rem); }
+    h2 { margin: 0 0 12px; font-size: 1.25rem; }
+    p { margin: 0; color: var(--muted); line-height: 1.5; }
+
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(124, 93, 250, 0.14);
+      color: #4c2fd6;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 16px;
+    }
+
+    button, input, textarea {
+      font: inherit;
+      border-radius: 14px;
+      border: 1px solid rgba(124, 93, 250, 0.25);
+    }
+
+    button {
+      cursor: pointer;
+      padding: 10px 16px;
+      font-weight: 600;
+      background: linear-gradient(135deg, #8b6cff, #38bdf8);
+      color: #fff;
+      border: none;
+    }
+
+    button.secondary {
+      background: rgba(255,255,255,0.8);
+      color: var(--text);
+      border: 1px solid rgba(28,36,56,0.14);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .mini {
+      background: rgba(255,255,255,0.68);
+      border: 1px solid rgba(255,255,255,0.9);
+      border-radius: 18px;
+      padding: 16px;
+    }
+
+    .poll-opt {
+      width: 100%;
+      text-align: left;
+      background: rgba(255,255,255,0.75);
+      color: var(--text);
+      border: 1px solid rgba(124,93,250,0.22);
+      margin-bottom: 10px;
+    }
+
+    .bar-bg {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(28,36,56,0.1);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--mint), var(--accent));
+      transition: width 0.25s ease;
+    }
+
+    .wall { display: grid; gap: 10px; margin-top: 12px; }
+    .msg {
+      background: rgba(255,255,255,0.78);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    form.wall-form {
+      display: grid;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    input, textarea {
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.88);
+      color: var(--text);
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="bubbles" id="bubbles"></div>
+
+  <main class="wrap">
+    <header class="card">
+      <span class="badge">CEO Winter · Comunidad Lechuguitas</span>
+      <h1>🥬 Lechuguitas</h1>
+      <p>Espacio de Discord con vibra fresca y morada: películas, música, charlas relajadas y arte.</p>
+      <div class="row">
+        <button type="button" id="bubbleBtn">🫧 Lanzar burbujas</button>
+        <button type="button" class="secondary" id="copyInvite">Copiar invitación</button>
+      </div>
+      <p id="copyStatus" style="margin-top:10px;font-size:0.9rem;"></p>
+    </header>
+
+    <section class="card">
+      <h2>🎬 Cartelera de fin de semana</h2>
+      <div class="grid-2">
+        <div class="mini">
+          <strong>Coco</strong>
+          <p>Sábado · 20:00 (hora local)</p>
+          <div class="row" style="justify-content:flex-start;">
+            <button type="button" class="rsvp" data-movie="Coco">Voy (<span id="rsvp-Coco">0</span>)</button>
+          </div>
+        </div>
+        <div class="mini">
+          <strong>CJ7</strong>
+          <p>Domingo · 19:30 (hora local)</p>
+          <div class="row" style="justify-content:flex-start;">
+            <button type="button" class="rsvp" data-movie="CJ7">Voy (<span id="rsvp-CJ7">0</span>)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>📊 Encuesta rápida</h2>
+      <p style="margin-bottom:12px;">¿Qué hacemos en la próxima sesión? (guardado local en este navegador)</p>
+      <div id="pollList"></div>
+    </section>
+
+    <section class="card">
+      <h2>💬 Canales destacados</h2>
+      <div class="grid-2">
+        <div class="mini"><strong>#bienvenida</strong><p>Reglas, roles y avisos.</p></div>
+        <div class="mini"><strong>#cine-lechuga</strong><p>Votaciones y maratones.</p></div>
+        <div class="mini"><strong>#música-y-voz</strong><p>Karaoke y charlas.</p></div>
+        <div class="mini"><strong>#memes-y-risas</strong><p>Clips, edits y humor.</p></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>💌 Muro de saludos</h2>
+      <form class="wall-form" id="wallForm">
+        <input id="authorInput" type="text" maxlength="30" placeholder="Tu apodo" required />
+        <textarea id="msgInput" rows="2" maxlength="180" placeholder="Deja un saludo para Lechuguitas..." required></textarea>
+        <button type="submit">Publicar saludo</button>
+      </form>
+      <div class="wall" id="wallList"></div>
+    </section>
+  </main>
+
+  <script>
+    const bubblesEl = document.getElementById("bubbles");
+    function spawnBubble() {
+      const b = document.createElement("div");
+      const size = 18 + Math.random() * 44;
+      b.className = "bubble";
+      b.style.width = size + "px";
+      b.style.height = size + "px";
+      b.style.left = Math.random() * 100 + "%";
+      b.style.animationDuration = (6 + Math.random() * 6) + "s";
+      bubblesEl.appendChild(b);
+      setTimeout(() => b.remove(), 12000);
+    }
+    for (let i = 0; i < 10; i++) setTimeout(spawnBubble, i * 350);
+    document.getElementById("bubbleBtn").addEventListener("click", () => {
+      for (let i = 0; i < 8; i++) setTimeout(spawnBubble, i * 90);
+    });
+
+    document.getElementById("copyInvite").addEventListener("click", async () => {
+      const link = "https://discord.gg/tu-invitacion-lechuguitas";
+      try { await navigator.clipboard.writeText(link); } catch (_) {}
+      document.getElementById("copyStatus").textContent = "Reemplaza el enlace en el código por tu invitación real de Discord.";
+    });
+
+    const STORAGE_KEY = "lechuguitas_state_v1";
+    const defaultState = {
+      rsvp: { Coco: 4, CJ7: 3 },
+      poll: [
+        { id: "karaoke", label: "🎤 Noche de karaoke", votes: 6 },
+        { id: "games", label: "🎲 Juegos de mesa / Gartic Phone", votes: 9 },
+        { id: "chill", label: "🎧 Listening party chill", votes: 5 }
+      ],
+      wall: [
+        { author: "CEO Winter", text: "¡Bienvenidas a Lechuguitas! Pasen por #cine-lechuga." },
+        { author: "Waoz", text: "¿Quién se anima a karaoke en #música-y-voz?" }
+      ]
+    };
+
+    function loadState() {
+      try {
+        return { ...defaultState, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+      } catch (_) {
+        return defaultState;
+      }
+    }
+
+    let state = loadState();
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function renderAll() {
+      document.getElementById("rsvp-Coco").textContent = state.rsvp.Coco ?? 0;
+      document.getElementById("rsvp-CJ7").textContent = state.rsvp.CJ7 ?? 0;
+
+      const total = state.poll.reduce((acc, o) => acc + o.votes, 0) || 1;
+      const pollList = document.getElementById("pollList");
+      pollList.innerHTML = "";
+      state.poll.forEach((opt, idx) => {
+        const pct = Math.round((opt.votes / total) * 100);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "poll-opt";
+        btn.innerHTML = `<strong>${opt.label}</strong> — ${opt.votes} votos (${pct}%)<div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>`;
+        btn.addEventListener("click", () => {
+          state.poll[idx].votes += 1;
+          saveState();
+          renderAll();
+        });
+        pollList.appendChild(btn);
+      });
+
+      const wallList = document.getElementById("wallList");
+      wallList.innerHTML = "";
+      state.wall.forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "msg";
+        div.innerHTML = `<strong>${escapeHtml(item.author)}</strong><p>${escapeHtml(item.text)}</p>`;
+        wallList.appendChild(div);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    document.querySelectorAll(".rsvp").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const movie = btn.dataset.movie;
+        state.rsvp[movie] = (state.rsvp[movie] || 0) + 1;
+        saveState();
+        renderAll();
+      });
+    });
+
+    document.getElementById("wallForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const author = document.getElementById("authorInput").value.trim();
+      const text = document.getElementById("msgInput").value.trim();
+      if (!author || !text) return;
+      state.wall.unshift({ author, text });
+      state.wall = state.wall.slice(0, 20);
+      saveState();
+      e.target.reset();
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
